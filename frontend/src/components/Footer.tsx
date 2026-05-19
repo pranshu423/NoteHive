@@ -1,49 +1,58 @@
-import { Globe, Shield } from 'lucide-react';
+import { Globe, Shield, Zap, Layers, Network, Activity } from 'lucide-react';
+import { motion } from 'framer-motion';
+
+const scrollingText = [
+  "Collaborative Planning", "AI-Driven Insights", "Real-Time Sync", 
+  "Elite Focus", "Squad Synergy", "Neural Architecture", 
+  "Mastery Projections", "Dynamic Analytics"
+];
 
 const Footer = () => {
   return (
-    <footer className="w-full bg-[#0a0d14] border-t border-white border-opacity-5 mt-auto pt-16 pb-8">
-      <div className="max-w-[1400px] mx-auto px-4 md:px-8">
+    <footer className="w-full bg-[#0a0d14] border-t border-white border-opacity-5 mt-auto pt-16 pb-8 overflow-hidden relative">
+      <div className="max-w-[1400px] mx-auto px-4 md:px-8 relative z-10">
         
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
-          <div className="col-span-1 md:col-span-1">
-            <h2 className="text-xl font-display font-bold text-white tracking-widest mb-4">
+        {/* Animated Marquee */}
+        <div className="mb-16 flex overflow-hidden whitespace-nowrap">
+          <motion.div 
+            animate={{ x: [0, -1500] }}
+            transition={{ repeat: Infinity, ease: "linear", duration: 30 }}
+            className="flex items-center gap-12"
+          >
+            {[...scrollingText, ...scrollingText, ...scrollingText].map((text, idx) => (
+              <div key={idx} className="flex items-center gap-4">
+                <Zap size={16} className="text-primary" />
+                <span className="text-2xl font-display font-bold text-white opacity-80 uppercase tracking-widest">{text}</span>
+              </div>
+            ))}
+          </motion.div>
+        </div>
+
+        <div className="flex flex-col md:flex-row justify-between items-center gap-8 mb-12">
+          <div>
+            <h2 className="text-3xl font-display font-bold text-white tracking-widest mb-2">
               Note<span className="text-primary">Hive</span>
             </h2>
-            <p className="text-muted text-sm max-w-xs leading-relaxed">
+            <p className="text-muted text-sm max-w-sm leading-relaxed">
               The future of collaborative learning. Built for the modern mind. Redefining digital learning for the elite student.
             </p>
           </div>
           
-          <div>
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-6">Project</h4>
-            <ul className="space-y-4">
-              <li><a href="#" className="text-sm text-muted hover:text-white transition-colors">About Project</a></li>
-              <li><a href="#" className="text-sm text-muted hover:text-white transition-colors">Community Guidelines</a></li>
-              <li><a href="#" className="text-sm text-muted hover:text-white transition-colors">Impact Report</a></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-6">Legal</h4>
-            <ul className="space-y-4">
-              <li><a href="#" className="text-sm text-muted hover:text-white transition-colors">Privacy Protocol</a></li>
-              <li><a href="#" className="text-sm text-muted hover:text-white transition-colors">Newsletter Vault</a></li>
-              <li><a href="#" className="text-sm text-muted hover:text-white transition-colors">Terms of Sync</a></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-6">Stay Synchronized</h4>
-            <div className="flex bg-[#121626] rounded-full border border-white border-opacity-10 overflow-hidden w-full max-w-sm focus-within:border-primary transition-colors">
-              <input type="email" placeholder="Email address" className="bg-transparent border-none outline-none px-4 py-3 text-sm flex-1 text-white" />
-              <button className="bg-primary hover:bg-[#8b5cf6] text-white px-6 font-semibold transition-colors">Join</button>
-            </div>
+          <div className="flex gap-4">
+            <motion.div whileHover={{ scale: 1.1, rotate: 5 }} className="w-12 h-12 rounded-full border border-white border-opacity-10 flex items-center justify-center bg-white bg-opacity-5 hover:bg-primary transition-colors cursor-pointer text-muted hover:text-white shadow-neon-primary">
+              <Network size={20} />
+            </motion.div>
+            <motion.div whileHover={{ scale: 1.1, rotate: -5 }} className="w-12 h-12 rounded-full border border-white border-opacity-10 flex items-center justify-center bg-white bg-opacity-5 hover:bg-secondary transition-colors cursor-pointer text-muted hover:text-[#0a0d14] shadow-neon-secondary">
+              <Layers size={20} />
+            </motion.div>
+            <motion.div whileHover={{ scale: 1.1, rotate: 5 }} className="w-12 h-12 rounded-full border border-white border-opacity-10 flex items-center justify-center bg-white bg-opacity-5 hover:bg-accent transition-colors cursor-pointer text-muted hover:text-[#0a0d14] shadow-neon-accent">
+              <Activity size={20} />
+            </motion.div>
           </div>
         </div>
         
         <div className="pt-8 border-t border-white border-opacity-5 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-muted">© 2026 NoteHive. The Neon Curator Edition.</p>
+          <p className="text-xs text-muted">© 2026 NoteHive.</p>
           <div className="flex items-center gap-4 text-muted">
             <Globe size={16} className="hover:text-white transition-colors cursor-pointer" />
             <Shield size={16} className="hover:text-white transition-colors cursor-pointer" />
@@ -51,6 +60,9 @@ const Footer = () => {
         </div>
 
       </div>
+      
+      {/* Background glow for footer */}
+      <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-[800px] h-[200px] bg-primary opacity-5 blur-[100px] pointer-events-none"></div>
     </footer>
   );
 };

@@ -17,7 +17,7 @@ export interface IUser extends Document {
 
 const userSchema = new Schema<IUser>(
   {
-    name: { type: String, required: true },
+    name: { type: String, required: true, index: true },
     email: { type: String, required: true, unique: true },
     password: { type: String },
     discordId: { type: String },

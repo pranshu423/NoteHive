@@ -6,6 +6,16 @@ import { AuthRequest } from '../middleware/authMiddleware';
 import mongoose from 'mongoose';
 import { createNotification } from './notificationController';
 import { io } from '../index';
+import nodemailer from 'nodemailer';
+
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || 'smtp.gmail.com',
+  port: parseInt(process.env.SMTP_PORT || '587'),
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS
+  }
+});
 
 export const createPlannerSession = async (req: AuthRequest | any, res: Response) => {
   let { groupId, syllabusText } = req.body;
@@ -132,7 +142,16 @@ export const deleteSessionsByGroup = async (req: AuthRequest, res: Response) => 
   try {
     if (!req.user) return res.status(401).json({ message: 'Unauthorized' });
     const { groupId } = req.params;
-    await StudySession.deleteMany({ groupId, createdBy: req.user._id });
+    
+    const group = await Group.findById(groupId);
+    if (!group) return res.status(404).json({ message: 'Group not found' });
+    
+    const isAdmin = group.admins.some(adminId => adminId.toString() === req.user._id.toString());
+    if (!isAdmin) {
+      return res.status(403).json({ message: 'Forbidden: Only group admins can remove plans.' });
+    }
+
+    await StudySession.deleteMany({ groupId });
     
     // Reset user mastery data to empty
     const userDoc = await User.findById(req.user._id);
@@ -170,6 +189,35 @@ export const updateSessionTopics = async (req: AuthRequest, res: Response) => {
     // Emit real-time update to all group members
     io.to(groupId).emit('plan_synced', session);
     
+    if (process.env.SMTP_USER) {
+      topics.forEach(async (topic: any) => {
+         if (topic.priority === 'CRUCIAL' && topic.status === 'ALLOTED' && topic.assignee !== 'Unassigned') {
+            const assignedUser = await User.findOne({ name: topic.assignee });
+            if (assignedUser && assignedUser.email) {
+               try {
+                 await transporter.sendMail({
+                   from: `"NoteHive" <${process.env.SMTP_USER}>`,
+                   to: assignedUser.email,
+                   subject: "NoteHive Alert: CRUCIAL Topic Assigned",
+                   html: `<div style="font-family: sans-serif; padding: 20px;">
+                            <h2 style="color: #9b72ff;">Urgent Assignment</h2>
+                            <p>You have been assigned a critical topic in your study group:</p>
+                            <div style="background: #f4f4f4; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                              <strong>Topic:</strong> ${topic.title}<br/><br/>
+                              <strong>Description:</strong> ${topic.description || 'No description provided'}
+                            </div>
+                            <p>Log in to <a href="http://localhost:5173">NoteHive</a> to begin working on this immediately.</p>
+                          </div>`
+                 });
+                 console.log(`[Email] Notification sent to ${assignedUser.email}`);
+               } catch(err) {
+                 console.error('[Email] Failed to send:', err);
+               }
+            }
+         }
+      });
+    }
+
     if (req.user) {
       await createNotification(req.user._id.toString(), actionMsg || 'Synced study plan and assigned topics');
     }

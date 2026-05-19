@@ -5,16 +5,18 @@ export interface IGroup extends Document {
   description: string;
   tags: string[];
   members: mongoose.Types.ObjectId[];
+  admins: mongoose.Types.ObjectId[];
   createdBy: mongoose.Types.ObjectId;
   meetLink?: string;
 }
 
 const groupSchema = new Schema<IGroup>(
   {
-    name: { type: String, required: true },
+    name: { type: String, required: true, index: true },
     description: { type: String, required: true },
-    tags: [{ type: String }],
+    tags: [{ type: String, index: true }],
     members: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    admins: [{ type: Schema.Types.ObjectId, ref: 'User' }],
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     meetLink: { type: String },
   },

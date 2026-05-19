@@ -5,6 +5,7 @@ import { Bell, Settings, LogOut, User as UserIcon, X } from 'lucide-react';
 import clsx from 'clsx';
 import { io } from 'socket.io-client';
 import { motion, AnimatePresence } from 'framer-motion';
+import { toast } from './NotificationToast';
 
 const Navbar = () => {
   const { user, logout, login } = useAuth();
@@ -48,6 +49,7 @@ const Navbar = () => {
     });
     socket.on('notification', (msg: string) => {
       setNotifications(prev => [{ id: Math.random().toString(), message: msg, time: new Date() }, ...prev].slice(0, 5));
+      toast(msg, 'success');
     });
     return () => { socket.disconnect(); };
   }, [user?._id]);

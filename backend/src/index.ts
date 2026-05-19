@@ -3,6 +3,9 @@ import dotenv from 'dotenv';
 import cors from 'cors';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
+import helmet from 'helmet';
+import compression from 'compression';
+import rateLimit from 'express-rate-limit';
 import connectDB from './config/db';
 import authRoutes from './routes/auth';
 import groupRoutes from './routes/group';
@@ -17,7 +20,16 @@ const httpServer = createServer(app);
 // Connect to database
 connectDB();
 
-// Middlewares
+// Security & Performance Middlewares
+app.use(helmet());
+app.use(compression());
+
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200, // Increased slightly to avoid blocking normal dev workflow
+});
+app.use('/api', limiter);
+
 app.use(cors());
 app.use(express.json());
 
@@ -39,6 +51,9 @@ io.on('connection', (socket) => {
   });
   socket.on('join_user', (userId) => {
     socket.join(userId);
+  });
+  socket.on('user_typing', (data) => {
+    socket.to(data.groupId).emit('user_typing_broadcast', data);
   });
 });
 

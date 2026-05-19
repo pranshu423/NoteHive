@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
+import { motion } from 'framer-motion';
 
 const Register = () => {
   const [name, setName] = useState('');
@@ -31,7 +32,12 @@ const Register = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center -mt-16">
-      <div className="max-w-5xl w-full grid grid-cols-1 md:grid-cols-2 gap-0 glass-panel overflow-hidden">
+      <motion.div 
+        initial={{ opacity: 0, y: 30 }} 
+        animate={{ opacity: 1, y: 0 }} 
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="max-w-5xl w-full grid grid-cols-1 md:grid-cols-2 gap-0 glass-panel overflow-hidden"
+      >
         
         {/* Left Side Branding */}
         <div className="p-12 md:p-16 flex flex-col justify-between bg-gradient-to-br from-[#0d1020] to-surface relative">
@@ -67,7 +73,7 @@ const Register = () => {
                   value={name}
                   onChange={e => setName(e.target.value)}
                   className="w-full bg-[#0a0d14] border border-white border-opacity-10 rounded-xl px-4 py-3.5 text-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-all"
-                  placeholder="Alex Rivera"
+                  placeholder="Your Name"
                   required
                 />
               </div>
@@ -79,7 +85,7 @@ const Register = () => {
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   className="w-full bg-[#0a0d14] border border-white border-opacity-10 rounded-xl px-4 py-3.5 text-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-all"
-                  placeholder="name@university.edu"
+                  placeholder="Your Email Address"
                   required
                 />
               </div>
@@ -110,7 +116,7 @@ const Register = () => {
             </p>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };

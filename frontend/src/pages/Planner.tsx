@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { UploadCloud, RefreshCw, TrendingUp, User as UserIcon, Trash2, X } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -24,6 +24,11 @@ const Planner = () => {
   const [groupMembers, setGroupMembers] = useState<any[]>([]);
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [filterMemberName, setFilterMemberName] = useState<string | null>(null);
+  const [typingUsers, setTypingUsers] = useState<{[topicId: string]: string}>({});
+  const [groupAdmins, setGroupAdmins] = useState<string[]>([]);
+  const [myHubs, setMyHubs] = useState<any[]>([]);
+  const socketRef = useRef<any>(null);
+  const saveTimeoutRef = useRef<any>(null);
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -31,15 +36,26 @@ const Planner = () => {
         const res = await axios.get('http://localhost:5000/api/groups', {
           headers: { Authorization: `Bearer ${user?.token}` }
         });
-        const myHubs = res.data.filter((g: any) => g.members.some((m: any) => m._id === user?._id || m === user?._id));
-        if (myHubs.length > 0) {
-          setActiveGroup(myHubs[0]._id);
-          setGroupMembers(myHubs[0].members);
-        }
+        const hubs = res.data.filter((g: any) => g.members.some((m: any) => m._id === user?._id || m === user?._id));
+        setMyHubs(hubs);
       } catch (e) {}
     };
     if (user?.token) fetchGroups();
   }, [user]);
+
+  useEffect(() => {
+     if (myHubs.length > 0 && activeGroup) {
+        const current = myHubs.find(h => h._id === activeGroup);
+        if (current) {
+           setGroupMembers(current.members);
+           setGroupAdmins(current.admins || []);
+        } else {
+           setActiveGroup(myHubs[myHubs.length - 1]._id);
+        }
+     } else if (myHubs.length > 0 && !activeGroup) {
+        setActiveGroup(myHubs[myHubs.length - 1]._id);
+     }
+  }, [myHubs, activeGroup]);
 
   const loadLatestSession = async () => {
     if (!activeGroup) return;
@@ -55,7 +71,8 @@ const Planner = () => {
            desc: t.description || t.desc,
            priority: t.priority,
            assignee: t.assignee || 'Unassigned',
-           status: t.status || 'PENDING'
+           status: t.status || 'PENDING',
+           notes: t.notes || ''
         })));
         setMasteryProj(latestSession.masteryProjection || 85);
       }
@@ -78,11 +95,28 @@ const Planner = () => {
              desc: t.description || t.desc,
              priority: t.priority,
              assignee: t.assignee || 'Unassigned',
-             status: t.status || 'PENDING'
+             status: t.status || 'PENDING',
+             notes: t.notes || ''
           })));
        }
     });
-    return () => { socket.disconnect(); };
+    socket.on('user_typing_broadcast', (data: any) => {
+       if (data.groupId === activeGroup) {
+          setTypingUsers(prev => ({ ...prev, [data.topicId]: data.userName }));
+          setTimeout(() => {
+             setTypingUsers(prev => {
+                const next = { ...prev };
+                if (next[data.topicId] === data.userName) delete next[data.topicId];
+                return next;
+             });
+          }, 3000);
+       }
+    });
+    socketRef.current = socket;
+    return () => { 
+       socket.disconnect(); 
+       socketRef.current = null;
+    };
   }, [activeGroup]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -178,7 +212,8 @@ const Planner = () => {
             desc: t.description,
             priority: t.priority,
             assignee: 'Unassigned',
-            status: 'PENDING'
+            status: 'PENDING',
+            notes: ''
           })));
           setMasteryProj(res.data.masteryProjection || 85);
           toast('AI Plan generated successfully!', 'success');
@@ -218,15 +253,34 @@ const Planner = () => {
     }
   };
 
+  const completedTopicsCount = topics.filter(t => t.status === 'COMPLETED').length;
+  const totalTopicsCount = topics.length;
+  const computedMastery = totalTopicsCount > 0 ? Math.round((completedTopicsCount / totalTopicsCount) * 100) : 0;
+
   return (
     <div className="flex flex-col gap-8 mt-6">
       
       {/* Header */}
-      <div>
-        <h1 className="text-4xl font-display font-bold text-white mb-2">
-          Neural <span className="text-primary italic font-light drop-shadow-[0_0_15px_rgba(155,114,255,0.5)]">Session</span>Planner
-        </h1>
-        <p className="text-muted text-sm max-w-2xl">Syllabus-to-Strategy transformation. Distribute topics, track mastery, and sync with your squad in real-time.</p>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-display font-bold text-white mb-2">
+            Neural <span className="text-primary italic font-light drop-shadow-[0_0_15px_rgba(155,114,255,0.5)]">Session</span>Planner
+          </h1>
+          <p className="text-muted text-sm max-w-2xl">Syllabus-to-Strategy transformation. Distribute topics, track mastery, and sync with your squad in real-time.</p>
+        </div>
+        
+        {myHubs.length > 0 && (
+           <div className="flex items-center gap-3 bg-white bg-opacity-5 p-2 rounded-xl border border-white border-opacity-10 shadow-glass">
+              <span className="text-xs font-bold text-muted uppercase tracking-wider pl-2">Active Hub:</span>
+              <select 
+                 value={activeGroup} 
+                 onChange={(e) => setActiveGroup(e.target.value)}
+                 className="bg-[#0a0d14] border border-white border-opacity-10 text-white text-sm rounded-lg focus:ring-primary focus:border-primary p-2 outline-none font-medium cursor-pointer"
+              >
+                 {myHubs.map((h: any) => <option key={h._id} value={h._id}>{h.name}</option>)}
+              </select>
+           </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -271,7 +325,7 @@ const Planner = () => {
               {loading ? 'Processing...' : 'Generate AI Plan'}
             </button>
 
-            {topics.length > 0 && (
+            {topics.length > 0 && groupAdmins.includes(user?._id) && (
               <button 
                 onClick={removePlan}
                 className="w-full mt-3 bg-transparent border border-danger text-danger hover:bg-danger hover:text-white py-3 rounded-full font-bold transition-all flex items-center justify-center gap-2"
@@ -456,6 +510,38 @@ const Planner = () => {
                                </button>
                             )}
                          </div>
+                          <div className="mt-4 mb-2">
+                            <div className="flex items-center justify-between mb-2">
+                               <p className="text-[10px] uppercase font-bold text-muted tracking-widest">Collaborative Notes</p>
+                               {typingUsers[topic.id] && (
+                                 <span className="text-[10px] text-secondary font-bold animate-pulse">
+                                   {typingUsers[topic.id]} is typing...
+                                 </span>
+                               )}
+                            </div>
+                            <textarea
+                              onClick={(e) => e.stopPropagation()}
+                              value={topic.notes || ''}
+                              onChange={(e) => {
+                                 const val = e.target.value;
+                                 const newTopics = topics.map(t => t.id === topic.id ? { ...t, notes: val } : t);
+                                 setTopics(newTopics);
+                                 if (socketRef.current) {
+                                    socketRef.current.emit('user_typing', { groupId: activeGroup, topicId: topic.id, userName: user?.name });
+                                 }
+                                 
+                                 if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+                                 saveTimeoutRef.current = setTimeout(() => {
+                                    syncTopicsToServer(newTopics);
+                                 }, 1000);
+                              }}
+                              onBlur={() => {
+                                 syncTopicsToServer(topics);
+                              }}
+                              placeholder="Type your notes here... (auto-saves on blur or while typing)"
+                              className="w-full bg-[#0a0d14] border border-white border-opacity-10 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-primary transition-colors min-h-[100px] resize-none custom-scrollbar"
+                            />
+                          </div>
                        </motion.div>
                      )}
                    </motion.div>
@@ -469,34 +555,51 @@ const Planner = () => {
             {/* Squad Synergy Mock */}
             <div className="glass-panel p-6">
               <h3 className="font-display font-semibold mb-1">Squad Synergy</h3>
-              <p className="text-xs text-muted mb-6">Real-time collaboration density over the last 24h.</p>
-              <div className="flex items-end gap-1 h-20 w-full">
-                {(() => {
-                  const synergyData = user?.velocityData && user.velocityData.length > 0 
-                    ? [...user.velocityData, ...user.velocityData, ...user.velocityData].slice(0, 12).map(v => v.value)
-                    : Array.from({length: 12}).map(() => 45);
-                  const max = Math.max(...synergyData, 100);
-                  
-                  return synergyData.map((val, i) => (
-                    <div 
-                      key={i} 
-                      className={clsx("flex-1 rounded-t-sm", i === synergyData.length - 1 ? "bg-secondary shadow-neon-secondary" : val > 50 ? "bg-primary" : "bg-white bg-opacity-10")}
-                      style={{ height: `${(val / max) * 100}%` }}
-                    ></div>
-                  ));
-                })()}
+              <p className="text-xs text-muted mb-6">Real-time task distribution across your squad.</p>
+              <div className="flex items-end gap-2 h-24 w-full">
+                 {(() => {
+                   if (topics.length === 0) return <div className="text-xs text-muted h-full flex items-center">Generate a plan to see member synergy.</div>;
+                   
+                   const memberStats = groupMembers.map(m => {
+                     const memberName = m.name;
+                     const assigned = topics.filter(t => t.assignee === memberName);
+                     const completed = assigned.filter(t => t.status === 'COMPLETED').length;
+                     return { name: memberName, total: assigned.length, completed };
+                   });
+                   
+                   if (memberStats.length === 0 && user) {
+                      const assigned = topics.filter(t => t.assignee === user.name);
+                      memberStats.push({ name: user.name, total: assigned.length, completed: assigned.filter(t => t.status === 'COMPLETED').length });
+                   }
+
+                   const maxAssigned = Math.max(...memberStats.map(s => s.total), 1);
+                   
+                   return memberStats.map((stat, i) => (
+                     <div key={i} className="flex flex-col items-center flex-1 h-full group relative">
+                       <div className="w-full bg-white bg-opacity-5 rounded-t-lg h-full flex flex-col justify-end overflow-hidden">
+                         <div 
+                           className="w-full bg-primary transition-all shadow-[inset_0_0_10px_rgba(255,255,255,0.2)] flex flex-col justify-end rounded-t-sm" 
+                           style={{ height: `${(stat.total / maxAssigned) * 100}%` }}
+                         >
+                            <div className="w-full bg-secondary" style={{ height: `${stat.total > 0 ? (stat.completed / stat.total) * 100 : 0}%` }}></div>
+                         </div>
+                       </div>
+                       <span className="text-[9px] mt-2 font-bold text-muted truncate w-full text-center">{stat.name.substring(0,6)}</span>
+                     </div>
+                   ));
+                 })()}
               </div>
             </div>
 
             {/* Mastery Projection */}
             <div className="glass-panel p-6 bg-gradient-to-br from-[#1b0b2e] to-surface border border-primary border-opacity-30 relative overflow-hidden group">
               <div className="absolute inset-0 bg-primary opacity-0 group-hover:opacity-10 transition-opacity blur-[50px]"></div>
-              <p className="text-[10px] uppercase tracking-widest text-primary font-bold mb-2">AI Prediction</p>
-              <h3 className="font-display font-bold text-2xl text-white mb-2">Mastery Projection</h3>
-              <p className="text-sm text-gray-400 mb-6">Based on current pace, your group will reach {masteryProj}% mastery by Friday evening exam window.</p>
+              <p className="text-[10px] uppercase tracking-widest text-primary font-bold mb-2">Real-Time Progress</p>
+              <h3 className="font-display font-bold text-2xl text-white mb-2">Completion Mastery: {computedMastery}%</h3>
+              <p className="text-sm text-gray-400 mb-6">Based on your group's current progress, you have completed {completedTopicsCount} out of {totalTopicsCount} assigned topics.</p>
               
               <div className="flex items-center gap-2 text-pink-400 font-bold text-sm">
-                <TrendingUp size={16} /> Up 12% from yesterday
+                <TrendingUp size={16} /> Data synced with Hub
               </div>
             </div>
 

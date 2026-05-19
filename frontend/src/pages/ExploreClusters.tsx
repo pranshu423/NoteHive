@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Users, Activity, X } from 'lucide-react';
+import { Plus, Users, Activity, X, Trash2 } from 'lucide-react';
 import axios from 'axios';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { io } from 'socket.io-client';
 import { toast } from '../components/NotificationToast';
 
@@ -12,6 +12,7 @@ interface Group {
   description: string;
   tags: string[];
   members: any[];
+  admins?: string[];
   meetLink?: string;
   createdBy?: any;
 }
@@ -23,6 +24,7 @@ const ExploreClusters = () => {
   const [sortMode, setSortMode] = useState<'recommended' | 'rising' | 'newest'>('recommended');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
+  const [deleteConfirmGroup, setDeleteConfirmGroup] = useState<Group | null>(null);
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupDesc, setNewGroupDesc] = useState('');
 
@@ -34,6 +36,9 @@ const ExploreClusters = () => {
     });
     socket.on('group_updated', (updatedGroup: Group) => {
        setGroups(prev => prev.map(g => g._id === updatedGroup._id ? updatedGroup : g));
+    });
+    socket.on('group_deleted', (deletedId: string) => {
+       setGroups(prev => prev.filter(g => g._id !== deletedId));
     });
     return () => { socket.disconnect(); };
   }, []);
@@ -68,6 +73,17 @@ const ExploreClusters = () => {
     }
   };
 
+  const deleteHub = async (group: Group) => {
+    try {
+      await axios.delete(`http://localhost:5000/api/groups/${group._id}`, {
+        headers: { Authorization: `Bearer ${user?.token}` }
+      });
+      if (selectedGroup?._id === group._id) setSelectedGroup(null);
+    } catch (err: any) {
+      toast(err?.response?.data?.message || 'Error deleting hub', 'error');
+    }
+  };
+
   const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
     if(!newGroupName.trim() || !newGroupDesc.trim()) return;
@@ -94,14 +110,20 @@ const ExploreClusters = () => {
   } else if (sortMode === 'newest') {
     displayedGroups.sort((a,b) => (b._id > a._id ? 1 : -1));
   } else {
-    // Default / Recommended: sort alphabetically for now
     displayedGroups.sort((a,b) => a.name.localeCompare(b.name));
   }
   
   const featuredHub = groups.length > 0 ? [...groups].sort((a,b) => b.members.length - a.members.length)[0] : null;
 
+  const allTags = groups.flatMap(g => g.tags && g.tags.length > 0 ? g.tags : g.name.split(' ').filter(w => w.length > 4).map(w => `#${w}`));
+  const tagCounts = allTags.reduce((acc, tag) => { acc[tag] = (acc[tag] || 0) + 1; return acc; }, {} as Record<string, number>);
+  const trendingTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(e => e[0]);
+  
+  const totalMembers = new Set(groups.flatMap(g => g.members.map(m => m._id))).size;
+
   return (
-    <div className="flex gap-8 mt-6">
+    <>
+      <div className="flex gap-8 mt-6">
       
       {/* Sidebar: Hub Central */}
       <div className="w-72 hidden lg:flex flex-col gap-8 shrink-0">
@@ -122,8 +144,8 @@ const ExploreClusters = () => {
         <div>
           <h4 className="text-xs font-bold text-muted uppercase tracking-wider mb-4 px-2">Trending Topics</h4>
           <div className="flex flex-col gap-2">
-            {['#QuantumComputing', '#MicroEcon', '#DeepLearning', '#OrganicChem'].map(tag => (
-              <button key={tag} className="text-left px-4 py-2 border border-white border-opacity-10 rounded-lg hover:border-primary hover:text-primary transition-all text-sm w-fit text-gray-300">
+            {(trendingTags.length > 0 ? trendingTags : ['#StudySync', '#Collaboration']).map((tag, idx) => (
+              <button key={idx} className="text-left px-4 py-2 border border-white border-opacity-10 rounded-lg hover:border-primary hover:text-primary transition-all text-sm w-fit text-gray-300 truncate max-w-full">
                 {tag}
               </button>
             ))}
@@ -133,8 +155,8 @@ const ExploreClusters = () => {
         <div className="relative rounded-2xl overflow-hidden mt-6 shadow-neon-secondary h-48 border border-white border-opacity-10 bg-center bg-cover" style={{ backgroundImage: "url('https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80&w=400')" }}>
           <div className="absolute inset-0 bg-black bg-opacity-60"></div>
           <div className="absolute inset-0 p-4 flex flex-col justify-end">
-             <span className="bg-secondary text-[#0a0d14] text-[10px] font-bold px-2 py-0.5 rounded shadow-neon-secondary w-fit mb-2 uppercase">Pro Tip</span>
-             <h4 className="font-display font-bold text-lg leading-tight">Sync with AI Mentors for 2x faster retention.</h4>
+             <span className="bg-secondary text-[#0a0d14] text-[10px] font-bold px-2 py-0.5 rounded shadow-neon-secondary w-fit mb-2 uppercase">Network Pulse</span>
+             <h4 className="font-display font-bold text-lg leading-tight">Join {totalMembers || 1} active learners across {groups.length} live hubs.</h4>
           </div>
         </div>
       </div>
@@ -156,35 +178,45 @@ const ExploreClusters = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Featured Large Card */}
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="md:col-span-2 glass-panel p-0 overflow-hidden flex flex-col md:flex-row shadow-glass mb-2 group">
-             <div className="w-full md:w-5/12 h-48 md:h-auto relative bg-[#0d1020] flex items-center justify-center p-6 border-r border-white border-opacity-5">
-               <div className="text-[10px] font-mono text-green-400 absolute inset-0 p-4 opacity-30 select-none overflow-hidden" dangerouslySetInnerHTML={{ __html: `function backprop(error) {<br>  let delta = error * sigmoidDeriv();<br>  return gradients.map(g => g * delta);<br>}<br>train(epochs=1000);` }}></div>
-               <span className="bg-primary text-white text-[10px] uppercase font-bold px-3 py-1 rounded-full absolute top-4 left-4 shadow-neon-primary z-10 tracking-wider">Featured Hub</span>
-             </div>
-             <div className="p-8 flex-1 flex flex-col justify-center bg-gradient-to-br from-surface to-[#0a0d14]">
-                <div className="flex gap-2 mb-3">
-                  <span className="text-xs text-secondary bg-secondary bg-opacity-10 px-2 py-0.5 rounded border border-secondary border-opacity-20 font-medium">Computer Science</span>
-                  <span className="text-xs text-secondary bg-secondary bg-opacity-10 px-2 py-0.5 rounded border border-secondary border-opacity-20 font-medium">Advanced</span>
-                </div>
-                <h2 className="text-2xl font-display font-bold mb-3 group-hover:text-secondary transition-colors">{featuredHub ? featuredHub.name : 'Neural Architecture & LLM Scaling'}</h2>
-                <p className="text-muted text-sm mb-6 max-w-lg">{featuredHub ? featuredHub.description : 'Deep dive into transformer architectures, quantization techniques, and retrieval models. High-intensity paper review sessions.'}</p>
-                
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex -space-x-3">
-                      <div className="w-8 h-8 rounded-full bg-blue-500 border-2 border-surface flex items-center justify-center text-[10px]">OS</div>
-                      <div className="w-8 h-8 rounded-full bg-purple-500 border-2 border-surface flex items-center justify-center text-[10px]">YK</div>
-                      <div className="w-8 h-8 rounded-full bg-[#161a2b] border-2 border-surface flex items-center justify-center text-[10px] text-muted">{featuredHub ? `+${featuredHub.members.length}` : '+28'}</div>
-                    </div>
+          {featuredHub && (
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="md:col-span-2 glass-panel p-0 overflow-hidden flex flex-col md:flex-row shadow-glass mb-2 group">
+               <div className="w-full md:w-5/12 h-48 md:h-auto relative bg-[#0d1020] flex items-center justify-center p-6 border-r border-white border-opacity-5">
+                 <div className="text-[10px] font-mono text-green-400 absolute inset-0 p-4 opacity-30 select-none overflow-hidden" dangerouslySetInnerHTML={{ __html: `function backprop(error) {<br>  let delta = error * sigmoidDeriv();<br>  return gradients.map(g => g * delta);<br>}<br>train(epochs=1000);` }}></div>
+                 <span className="bg-primary text-white text-[10px] uppercase font-bold px-3 py-1 rounded-full absolute top-4 left-4 shadow-neon-primary z-10 tracking-wider">Top Hub</span>
+               </div>
+               <div className="p-8 flex-1 flex flex-col justify-center bg-gradient-to-br from-surface to-[#0a0d14]">
+                  <div className="flex gap-2 mb-3">
+                    {featuredHub.tags && featuredHub.tags.length > 0 ? featuredHub.tags.slice(0, 2).map((t, idx) => (
+                      <span key={idx} className="text-xs text-secondary bg-secondary bg-opacity-10 px-2 py-0.5 rounded border border-secondary border-opacity-20 font-medium">{t}</span>
+                    )) : (
+                      <span className="text-xs text-secondary bg-secondary bg-opacity-10 px-2 py-0.5 rounded border border-secondary border-opacity-20 font-medium">Trending</span>
+                    )}
                   </div>
-                  <button onClick={() => featuredHub && joinGroup(featuredHub)} className="bg-white text-[#0a0d14] hover:bg-gray-200 font-bold py-2.5 px-6 rounded-full transition-all">Join Session</button>
-                </div>
-             </div>
-          </motion.div>
+                  <h2 className="text-2xl font-display font-bold mb-3 group-hover:text-secondary transition-colors">{featuredHub.name}</h2>
+                  <p className="text-muted text-sm mb-6 max-w-lg">{featuredHub.description}</p>
+                  
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center text-sm font-semibold text-muted gap-2">
+                        <Users size={16} /> {featuredHub.members.length} Active Members
+                      </div>
+                    </div>
+                    <button onClick={() => joinGroup(featuredHub)} className="bg-white text-[#0a0d14] hover:bg-gray-200 font-bold py-2.5 px-6 rounded-full transition-all">Join Session</button>
+                  </div>
+               </div>
+            </motion.div>
+          )}
 
           {/* Dynamic Render of Created Groups */}
-          {displayedGroups.map((group, index) => (
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: index * 0.1 }} key={group._id} className="glass-panel p-6 flex flex-col justify-between group hover:border-primary hover:border-opacity-30 transition-colors">
+          {displayedGroups.map((group, index) => {
+            const isAdmin = group.createdBy?._id === user?._id || group.createdBy === user?._id || group.admins?.includes(user?._id as any);
+            return (
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: index * 0.1 }} key={group._id} className="glass-panel p-6 flex flex-col justify-between group hover:border-primary hover:border-opacity-30 transition-colors relative">
+              {isAdmin && (
+                <button onClick={() => setDeleteConfirmGroup(group)} className="absolute top-4 right-4 text-muted hover:text-danger transition-colors bg-white bg-opacity-5 hover:bg-opacity-10 p-2 rounded-full shadow-glass z-10">
+                  <Trash2 size={14} />
+                </button>
+              )}
               <div>
                 <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary to-accent mb-4 flex items-center justify-center">
                   <Activity size={18} className="text-white" />
@@ -204,9 +236,9 @@ const ExploreClusters = () => {
                 </div>
               </div>
             </motion.div>
-          ))}
+            );
+          })}
           
-
         </div>
       </div>
 
@@ -278,11 +310,45 @@ const ExploreClusters = () => {
             <button onClick={() => { setSelectedGroup(null); joinGroup(selectedGroup); }} className="w-full bg-primary hover:bg-[#8b5cf6] text-white py-3 rounded-xl font-medium shadow-neon-primary transition-all">
               Join Session Now
             </button>
+            
+            {(() => {
+               const isAdmin = selectedGroup.createdBy?._id === user?._id || selectedGroup.createdBy === user?._id || selectedGroup.admins?.includes(user?._id as any);
+               return isAdmin && (
+                 <button onClick={() => { setDeleteConfirmGroup(selectedGroup); setSelectedGroup(null); }} className="w-full mt-3 bg-transparent border border-danger border-opacity-50 text-danger hover:bg-danger hover:text-white py-3 rounded-xl font-medium transition-all text-sm">
+                   Delete Hub Permanently
+                 </button>
+               );
+            })()}
           </motion.div>
         </div>
       )}
 
     </div>
+      
+      {/* Custom Delete Confirmation Modal */}
+      <AnimatePresence>
+        {deleteConfirmGroup && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-70 p-4">
+            <motion.div initial={{ opacity: 0, scale: 0.9, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9, y: 20 }} className="glass-panel p-8 w-full max-w-sm relative bg-[#0d1020] border border-danger border-opacity-30 text-center shadow-glass">
+              <div className="w-16 h-16 bg-danger bg-opacity-10 rounded-full flex items-center justify-center mx-auto mb-4 text-danger border border-danger border-opacity-20 shadow-[0_0_15px_rgba(239,68,68,0.2)]">
+                <Trash2 size={32} />
+              </div>
+              <h2 className="text-2xl font-display font-bold mb-2">Delete Hub?</h2>
+              <p className="text-muted text-sm mb-6">Are you sure you want to permanently delete <span className="text-white font-bold">{deleteConfirmGroup.name}</span>? All study plans and active sessions will be destroyed.</p>
+              
+              <div className="flex gap-3">
+                <button onClick={() => setDeleteConfirmGroup(null)} className="flex-1 bg-white bg-opacity-5 hover:bg-opacity-10 py-3 rounded-xl text-sm font-medium transition-colors border border-white border-opacity-10">
+                  Cancel
+                </button>
+                <button onClick={() => { deleteHub(deleteConfirmGroup); setDeleteConfirmGroup(null); }} className="flex-1 bg-danger hover:bg-opacity-80 text-white py-3 rounded-xl text-sm font-medium shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-all">
+                  Yes, Delete
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
 };
 

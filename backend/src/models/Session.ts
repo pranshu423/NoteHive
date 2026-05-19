@@ -24,6 +24,7 @@ const topicSchema = new Schema<ISessionTopic>({
   assignedTo: { type: Schema.Types.ObjectId, ref: 'User' },
   assignee: { type: String },
   status: { type: String, enum: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'ALLOTED', 'ASSIGNED'], default: 'PENDING' },
+  notes: { type: String, default: '' },
 });
 
 const sessionSchema = new Schema<IStudySession>(

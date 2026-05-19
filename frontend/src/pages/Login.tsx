@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
+import { motion } from 'framer-motion';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -30,7 +31,12 @@ const Login = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center -mt-16">
-      <div className="max-w-5xl w-full grid grid-cols-1 md:grid-cols-2 gap-0 glass-panel overflow-hidden">
+      <motion.div 
+        initial={{ opacity: 0, y: 30 }} 
+        animate={{ opacity: 1, y: 0 }} 
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="max-w-5xl w-full grid grid-cols-1 md:grid-cols-2 gap-0 glass-panel overflow-hidden"
+      >
         
         {/* Left Side Branding */}
         <div className="p-12 md:p-16 flex flex-col justify-between bg-gradient-to-br from-surface to-[#0d1020] relative">
@@ -49,14 +55,14 @@ const Login = () => {
             </p>
           </div>
           
-          <div className="mt-16 flex items-center gap-4">
-            <div className="flex -space-x-3">
-              <div className="w-10 h-10 rounded-full bg-blue-500 border-2 border-surface"></div>
-              <div className="w-10 h-10 rounded-full bg-purple-500 border-2 border-surface"></div>
-              <div className="w-10 h-10 rounded-full bg-pink-500 border-2 border-surface"></div>
-            </div>
-            <p className="text-sm text-gray-400 font-medium">Join 2,400+ active study groups today</p>
-          </div>
+          <motion.div 
+            initial={{ opacity: 0 }} 
+            animate={{ opacity: 1 }} 
+            transition={{ delay: 0.4, duration: 0.8 }}
+            className="mt-16 flex items-center gap-4"
+          >
+            <p className="text-sm text-primary font-bold uppercase tracking-widest">Elevate your academic performance</p>
+          </motion.div>
         </div>
 
         {/* Right Side Form */}
@@ -65,19 +71,7 @@ const Login = () => {
             <h2 className="text-3xl font-display font-semibold mb-2">Welcome Back</h2>
             <p className="text-muted mb-8">Your study group is waiting</p>
             
-            <div className="flex gap-4 mb-8">
-              <button className="flex-1 bg-white bg-opacity-5 hover:bg-opacity-10 border border-white border-opacity-10 py-3 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2">
-                <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" className="w-4 h-4" /> Google
-              </button>
-              <button className="flex-1 bg-white bg-opacity-5 hover:bg-opacity-10 border border-white border-opacity-10 py-3 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2">
-                <img src="https://www.svgrepo.com/show/353655/discord-icon.svg" alt="Discord" className="w-4 h-4" /> Discord
-              </button>
-            </div>
-            
-            <div className="relative flex items-center justify-center mb-8">
-              <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white border-opacity-10"></div></div>
-              <span className="relative bg-[#161a2b] px-4 text-xs text-muted uppercase font-semibold">Or via email</span>
-            </div>
+            {/* Social logins and dividers removed */}
 
             <form onSubmit={handleSubmit} className="space-y-6">
               {error && <div className="p-3 bg-danger bg-opacity-20 border border-danger border-opacity-50 rounded-lg text-danger text-sm">{error}</div>}
@@ -89,7 +83,7 @@ const Login = () => {
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   className="w-full bg-[#0a0d14] border border-white border-opacity-10 rounded-xl px-4 py-3.5 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-                  placeholder="name@university.edu"
+                  placeholder="Your Email Address"
                   required
                 />
               </div>
@@ -97,7 +91,6 @@ const Login = () => {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-xs font-semibold text-muted uppercase">Password</label>
-                  <a href="#" className="text-xs text-primary hover:text-white transition-colors">Forgot?</a>
                 </div>
                 <input 
                   type="password" 
@@ -123,7 +116,7 @@ const Login = () => {
             </p>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };
