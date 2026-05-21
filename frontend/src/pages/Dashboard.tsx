@@ -17,7 +17,8 @@ const fadeUp = (delay = 0) => ({
 const Dashboard = () => {
   const { user } = useAuth();
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [dashboardUser, setDashboardUser] = useState<any>(user);
+
+  const [myHubs, setMyHubs] = useState<any[]>([]);
   const [activeGroup, setActiveGroup] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [groupMembers, setGroupMembers] = useState<any[]>([]);
@@ -29,17 +30,17 @@ const Dashboard = () => {
   socket;
 
   useEffect(() => {
-    setDashboardUser(user);
+
   }, [user]);
 
   useEffect(() => {
     if (!user?.token) return;
     const interval = setInterval(async () => {
       try {
-        const res = await axios.get('http://localhost:5000/api/auth/me', {
+        await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/me`, {
            headers: { Authorization: `Bearer ${user.token}` }
         });
-        if (res.data) setDashboardUser(res.data);
+
       } catch (e) {}
     }, 5000);
     return () => clearInterval(interval);
@@ -48,14 +49,17 @@ const Dashboard = () => {
   useEffect(() => {
     const fetchGroups = async () => {
       try {
-        const res = await axios.get('http://localhost:5000/api/groups', {
+        const res = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/groups`, {
           headers: { Authorization: `Bearer ${user?.token}` }
         });
-        const myHubs = res.data.filter((g: any) => g.members.some((m: any) => m._id === user?._id || m === user?._id));
-        if (myHubs.length > 0) {
-          setActiveGroup(myHubs[0]);
-          setGroupMembers(myHubs[0].members);
-          setIsAdmin(myHubs[0].createdBy === user?._id);
+        const hubs = res.data.filter((g: any) => g.members.some((m: any) => m._id === user?._id || m === user?._id));
+        setMyHubs(hubs);
+        if (hubs.length > 0) {
+          const lastActive = localStorage.getItem('lastActiveGroupId');
+          const defaultHub = hubs.find((h: any) => h._id === lastActive) || hubs[hubs.length - 1];
+          setActiveGroup(defaultHub);
+          setGroupMembers(defaultHub.members);
+          setIsAdmin(defaultHub.createdBy === user?._id || defaultHub.admins?.includes(user?._id));
           setSelectedMemberId(user?._id || null);
         }
       } catch (e) {}
@@ -66,7 +70,7 @@ const Dashboard = () => {
   const loadLatestSession = async () => {
     if (!activeGroup) return;
     try {
-      const res = await axios.get(`http://localhost:5000/api/sessions/group/${activeGroup._id}`, {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/sessions/group/${activeGroup._id}`, {
         headers: { Authorization: `Bearer ${user?.token}` }
       });
       if(res.data && res.data.length > 0) {
@@ -79,8 +83,12 @@ const Dashboard = () => {
            assignee: t.assignee || 'Unassigned',
            status: t.status || 'PENDING'
         })));
+      } else {
+        setTopics([]);
       }
-    } catch(e) {}
+    } catch(e) {
+        setTopics([]);
+    }
   };
 
   useEffect(() => {
@@ -89,7 +97,7 @@ const Dashboard = () => {
 
   useEffect(() => {
     if (!activeGroup) return;
-    const newSocket = io('http://localhost:5000');
+    const newSocket = io((import.meta.env.VITE_API_URL || 'http://localhost:5000'));
     setSocket(newSocket);
 
     newSocket.on('connect', () => {
@@ -115,7 +123,7 @@ const Dashboard = () => {
   const syncTopicsToServer = async (newTopics: any[], successMessage?: string) => {
     if (!activeGroup) return;
     try {
-      await axios.put(`http://localhost:5000/api/sessions/group/${activeGroup._id}`, { topics: newTopics, actionMsg: successMessage }, {
+      await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/sessions/group/${activeGroup._id}`, { topics: newTopics, actionMsg: successMessage }, {
         headers: { Authorization: `Bearer ${user?.token}` }
       });
       if (successMessage) toast(successMessage, 'success');
@@ -127,7 +135,7 @@ const Dashboard = () => {
   const alertMember = async (memberId: string, memberName: string) => {
     setAlertingMemberId(memberId);
     try {
-      await axios.post('http://localhost:5000/api/notifications/alert', { memberId, memberName }, {
+      await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/notifications/alert`, { memberId, memberName }, {
         headers: { Authorization: `Bearer ${user?.token}` }
       });
       toast(`Alert sent to ${memberName}!`, 'success');
@@ -170,9 +178,32 @@ const Dashboard = () => {
     >
       
       {/* Header */}
-      <motion.div {...fadeUp(0)}>
-        <h1 className="text-3xl font-display font-bold text-white mb-2">AI Insights</h1>
-        <p className="text-muted text-sm max-w-2xl">Real-time breakdown of your learning velocity, topic completion, and squad performance analytics.</p>
+      <motion.div {...fadeUp(0)} className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-display font-bold text-white mb-2">AI Insights</h1>
+          <p className="text-muted text-sm max-w-2xl">Real-time breakdown of your learning velocity, topic completion, and squad performance analytics.</p>
+        </div>
+        
+        {myHubs && myHubs.length > 0 && (
+           <div className="flex items-center gap-3 bg-white bg-opacity-5 p-2 rounded-xl border border-white border-opacity-10 shadow-glass">
+              <span className="text-xs font-bold text-muted uppercase tracking-wider pl-2">Active Hub:</span>
+              <select 
+                 value={activeGroup?._id || ''} 
+                 onChange={(e) => {
+                    const selected = myHubs.find((h: any) => h._id === e.target.value);
+                    if (selected) {
+                       setActiveGroup(selected);
+                       setGroupMembers(selected.members);
+                       setIsAdmin(selected.createdBy === user?._id || selected.admins?.includes(user?._id));
+                       localStorage.setItem('lastActiveGroupId', selected._id);
+                    }
+                 }}
+                 className="bg-[#0a0d14] border border-white border-opacity-10 text-white text-sm rounded-lg focus:ring-primary focus:border-primary p-2 outline-none font-medium cursor-pointer"
+              >
+                 {myHubs.map((h: any) => <option key={h._id} value={h._id}>{h.name}</option>)}
+              </select>
+           </div>
+        )}
       </motion.div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

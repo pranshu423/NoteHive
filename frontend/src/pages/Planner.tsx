@@ -19,7 +19,7 @@ const Planner = () => {
   const [loading, setLoading] = useState(false);
   const [topics, setTopics] = useState<any[]>([]);
   const [efficiency, setEfficiency] = useState(0);
-  const [masteryProj, setMasteryProj] = useState(0);
+
   const [activeGroup, setActiveGroup] = useState<string>('');
   const [groupMembers, setGroupMembers] = useState<any[]>([]);
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
@@ -33,7 +33,7 @@ const Planner = () => {
   useEffect(() => {
     const fetchGroups = async () => {
       try {
-        const res = await axios.get('http://localhost:5000/api/groups', {
+        const res = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/groups`, {
           headers: { Authorization: `Bearer ${user?.token}` }
         });
         const hubs = res.data.filter((g: any) => g.members.some((m: any) => m._id === user?._id || m === user?._id));
@@ -50,17 +50,21 @@ const Planner = () => {
            setGroupMembers(current.members);
            setGroupAdmins(current.admins || []);
         } else {
-           setActiveGroup(myHubs[myHubs.length - 1]._id);
+           const lastActive = localStorage.getItem('lastActiveGroupId');
+           const defaultHub = myHubs.find((h: any) => h._id === lastActive) || myHubs[myHubs.length - 1];
+           setActiveGroup(defaultHub._id);
         }
      } else if (myHubs.length > 0 && !activeGroup) {
-        setActiveGroup(myHubs[myHubs.length - 1]._id);
+        const lastActive = localStorage.getItem('lastActiveGroupId');
+        const defaultHub = myHubs.find((h: any) => h._id === lastActive) || myHubs[myHubs.length - 1];
+        setActiveGroup(defaultHub._id);
      }
   }, [myHubs, activeGroup]);
 
   const loadLatestSession = async () => {
     if (!activeGroup) return;
     try {
-      const res = await axios.get(`http://localhost:5000/api/sessions/group/${activeGroup}`, {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/sessions/group/${activeGroup}`, {
         headers: { Authorization: `Bearer ${user?.token}` }
       });
       if(res.data && res.data.length > 0) {
@@ -74,9 +78,15 @@ const Planner = () => {
            status: t.status || 'PENDING',
            notes: t.notes || ''
         })));
-        setMasteryProj(latestSession.masteryProjection || 85);
+
+      } else {
+        setTopics([]);
+
       }
-    } catch(e) {}
+    } catch(e) {
+      setTopics([]);
+
+    }
   };
 
   useEffect(() => {
@@ -85,7 +95,7 @@ const Planner = () => {
 
   useEffect(() => {
     if (!activeGroup) return;
-    const socket = io('http://localhost:5000');
+    const socket = io((import.meta.env.VITE_API_URL || 'http://localhost:5000'));
     socket.emit('join_group', activeGroup);
     socket.on('plan_synced', (session: any) => {
        if (session.groupId === activeGroup) {
@@ -136,11 +146,11 @@ const Planner = () => {
     }
     if (!confirm('Are you sure you want to remove the current plan? This will clear all topics and reset your AI Insights.')) return;
     try {
-      await axios.delete(`http://localhost:5000/api/sessions/group/${activeGroup}`, {
+      await axios.delete(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/sessions/group/${activeGroup}`, {
         headers: { Authorization: `Bearer ${user?.token}` }
       });
       setTopics([]);
-      setMasteryProj(0);
+
       setEfficiency(0);
       setFile(null);
       setFileNameDisplay('');
@@ -192,7 +202,7 @@ const Planner = () => {
         formData.append('syllabusText', syllabus || 'dummy context');
       }
 
-      const res = await axios.post('http://localhost:5000/api/sessions/plan', 
+      const res = await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/sessions/plan`, 
         formData,
         { 
           headers: { 
@@ -215,7 +225,7 @@ const Planner = () => {
             status: 'PENDING',
             notes: ''
           })));
-          setMasteryProj(res.data.masteryProjection || 85);
+
           toast('AI Plan generated successfully!', 'success');
         } else {
           toast("Couldn't extract solid topics from this file. Please ensure it has readable text.", 'error');
@@ -235,7 +245,7 @@ const Planner = () => {
   const syncTopicsToServer = async (newTopics: any[], successMessage?: string) => {
     if (!activeGroup) return;
     try {
-      await axios.put(`http://localhost:5000/api/sessions/group/${activeGroup}`, { topics: newTopics, actionMsg: successMessage }, {
+      await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/sessions/group/${activeGroup}`, { topics: newTopics, actionMsg: successMessage }, {
         headers: { Authorization: `Bearer ${user?.token}` }
       });
       if (successMessage) toast(successMessage, 'success');
@@ -274,7 +284,10 @@ const Planner = () => {
               <span className="text-xs font-bold text-muted uppercase tracking-wider pl-2">Active Hub:</span>
               <select 
                  value={activeGroup} 
-                 onChange={(e) => setActiveGroup(e.target.value)}
+                 onChange={(e) => {
+                    setActiveGroup(e.target.value);
+                    localStorage.setItem('lastActiveGroupId', e.target.value);
+                 }}
                  className="bg-[#0a0d14] border border-white border-opacity-10 text-white text-sm rounded-lg focus:ring-primary focus:border-primary p-2 outline-none font-medium cursor-pointer"
               >
                  {myHubs.map((h: any) => <option key={h._id} value={h._id}>{h.name}</option>)}
@@ -325,7 +338,7 @@ const Planner = () => {
               {loading ? 'Processing...' : 'Generate AI Plan'}
             </button>
 
-            {topics.length > 0 && groupAdmins.includes(user?._id) && (
+            {topics.length > 0 && groupAdmins.includes(user?._id as string) && (
               <button 
                 onClick={removePlan}
                 className="w-full mt-3 bg-transparent border border-danger text-danger hover:bg-danger hover:text-white py-3 rounded-full font-bold transition-all flex items-center justify-center gap-2"
@@ -471,45 +484,49 @@ const Planner = () => {
                      {/* Inline Assignment UI */}
                      {selectedTopicId === topic.id && (
                        <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="border-t border-white border-opacity-10 pt-4 mt-2">
-                         <p className="text-[10px] uppercase font-bold text-muted tracking-widest mb-3">Assign to Member</p>
-                         <div className="flex flex-wrap gap-2">
-                            {(groupMembers.length > 0 ? groupMembers : [{ _id: user?._id, name: user?.name }]).map((m: any, idx: number) => {
-                               const memberName = m.name || 'User';
-                               return (
-                                 <button
-                                   key={idx}
-                                   onClick={(e) => {
-                                      e.stopPropagation();
-                                      const newTopics = topics.map(t => t.id === topic.id ? { ...t, assignee: memberName, status: 'ALLOTED' } : t);
-                                      setTopics(newTopics);
-                                      syncTopicsToServer(newTopics, 'Successfully allotted!');
-                                      setSelectedTopicId(null);
-                                   }}
-                                   className="bg-[#0a0d14] hover:bg-white hover:bg-opacity-5 border border-white border-opacity-10 px-3 py-2 rounded-xl flex items-center gap-2 transition-all"
-                                 >
-                                   <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-primary to-accent flex items-center justify-center text-[9px] font-bold text-white shadow-glass">
-                                     {memberName.substring(0, 2).toUpperCase()}
-                                   </div>
-                                   <span className="text-xs font-semibold">{memberName}</span>
-                                 </button>
-                               );
-                            })}
-                            
-                            {topic.assignee !== 'Unassigned' && (
-                               <button
-                                 onClick={(e) => {
-                                    e.stopPropagation();
-                                    const newTopics = topics.map(t => t.id === topic.id ? { ...t, assignee: 'Unassigned', status: 'PENDING' } : t);
-                                    setTopics(newTopics);
-                                    syncTopicsToServer(newTopics, 'Successfully unassigned!');
-                                    setSelectedTopicId(null);
-                                 }}
-                                 className="bg-danger bg-opacity-10 text-danger hover:bg-danger hover:text-white border border-danger border-opacity-30 px-3 py-2 rounded-xl flex items-center gap-2 transition-all font-semibold text-xs ml-auto"
-                               >
-                                 <X size={14} /> Unassign
-                               </button>
-                            )}
-                         </div>
+                         {groupAdmins.includes(user?._id as string) && (
+                           <>
+                             <p className="text-[10px] uppercase font-bold text-muted tracking-widest mb-3">Assign to Member</p>
+                             <div className="flex flex-wrap gap-2">
+                                {(groupMembers.length > 0 ? groupMembers : [{ _id: user?._id, name: user?.name }]).map((m: any, idx: number) => {
+                                   const memberName = m.name || 'User';
+                                   return (
+                                     <button
+                                       key={idx}
+                                       onClick={(e) => {
+                                          e.stopPropagation();
+                                          const newTopics = topics.map(t => t.id === topic.id ? { ...t, assignee: memberName, status: 'ALLOTED' } : t);
+                                          setTopics(newTopics);
+                                          syncTopicsToServer(newTopics, 'Successfully allotted!');
+                                          setSelectedTopicId(null);
+                                       }}
+                                       className="bg-[#0a0d14] hover:bg-white hover:bg-opacity-5 border border-white border-opacity-10 px-3 py-2 rounded-xl flex items-center gap-2 transition-all"
+                                     >
+                                       <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-primary to-accent flex items-center justify-center text-[9px] font-bold text-white shadow-glass">
+                                         {memberName.substring(0, 2).toUpperCase()}
+                                       </div>
+                                       <span className="text-xs font-semibold">{memberName}</span>
+                                     </button>
+                                   );
+                                })}
+                                
+                                {topic.assignee !== 'Unassigned' && (
+                                   <button
+                                     onClick={(e) => {
+                                        e.stopPropagation();
+                                        const newTopics = topics.map(t => t.id === topic.id ? { ...t, assignee: 'Unassigned', status: 'PENDING' } : t);
+                                        setTopics(newTopics);
+                                        syncTopicsToServer(newTopics, 'Successfully unassigned!');
+                                        setSelectedTopicId(null);
+                                     }}
+                                     className="bg-danger bg-opacity-10 text-danger hover:bg-danger hover:text-white border border-danger border-opacity-30 px-3 py-2 rounded-xl flex items-center gap-2 transition-all font-semibold text-xs ml-auto"
+                                   >
+                                     <X size={14} /> Unassign
+                                   </button>
+                                )}
+                             </div>
+                           </>
+                         )}
                           <div className="mt-4 mb-2">
                             <div className="flex items-center justify-between mb-2">
                                <p className="text-[10px] uppercase font-bold text-muted tracking-widest">Collaborative Notes</p>

@@ -32,7 +32,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const storedToken = Cookies.get('token');
       if (storedToken) {
         try {
-          const res = await axios.get('http://localhost:5000/api/auth/me', {
+          const res = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/me`, {
             headers: { Authorization: `Bearer ${storedToken}` }
           });
           setUser({ ...res.data, token: storedToken });

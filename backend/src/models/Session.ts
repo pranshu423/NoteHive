@@ -7,6 +7,7 @@ export interface ISessionTopic {
   assignedTo?: mongoose.Types.ObjectId;
   assignee?: string;
   status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'ALLOTED' | 'ASSIGNED';
+  notes?: string;
 }
 
 export interface IStudySession extends Document {

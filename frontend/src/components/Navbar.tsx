@@ -30,7 +30,7 @@ const Navbar = () => {
   useEffect(() => {
     if (user?.token) {
       import('axios').then((axios) => {
-        axios.default.get('http://localhost:5000/api/notifications', {
+        axios.default.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/notifications`, {
           headers: { Authorization: `Bearer ${user.token}` }
         }).then(res => {
           setNotifications(res.data.map((n: any) => ({
@@ -43,7 +43,7 @@ const Navbar = () => {
 
   useEffect(() => {
     if (!user?._id) return;
-    const socket = io('http://localhost:5000');
+    const socket = io((import.meta.env.VITE_API_URL || 'http://localhost:5000'));
     socket.on('connect', () => {
       socket.emit('join_user', user._id);
     });
@@ -63,7 +63,7 @@ const Navbar = () => {
     setIsSaving(true);
     try {
       const axios = (await import('axios')).default;
-      const res = await axios.put('http://localhost:5000/api/auth/profile', 
+      const res = await axios.put(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/profile`, 
         { name: editName, email: editEmail },
         { headers: { Authorization: `Bearer ${user?.token}` } }
       );

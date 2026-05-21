@@ -30,7 +30,7 @@ const ExploreClusters = () => {
 
 
   useEffect(() => {
-    const socket = io('http://localhost:5000');
+    const socket = io((import.meta.env.VITE_API_URL || 'http://localhost:5000'));
     socket.on('group_created', (newGroup: Group) => {
        setGroups(prev => [newGroup, ...prev.filter(g => g._id !== newGroup._id)]);
     });
@@ -46,7 +46,7 @@ const ExploreClusters = () => {
   useEffect(() => {
     const fetchGroups = async () => {
       try {
-        const res = await axios.get('http://localhost:5000/api/groups', {
+        const res = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/groups`, {
           headers: { Authorization: `Bearer ${user?.token}` }
         });
         setGroups(res.data);
@@ -59,7 +59,7 @@ const ExploreClusters = () => {
 
   const joinGroup = async (group: Group) => {
     try {
-      await axios.post(`http://localhost:5000/api/groups/${group._id}/join`, {}, {
+      await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/groups/${group._id}/join`, {}, {
         headers: { Authorization: `Bearer ${user?.token}` }
       });
       // The socket emission will update the UI automatically.
@@ -75,7 +75,7 @@ const ExploreClusters = () => {
 
   const deleteHub = async (group: Group) => {
     try {
-      await axios.delete(`http://localhost:5000/api/groups/${group._id}`, {
+      await axios.delete(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/groups/${group._id}`, {
         headers: { Authorization: `Bearer ${user?.token}` }
       });
       if (selectedGroup?._id === group._id) setSelectedGroup(null);
@@ -88,7 +88,7 @@ const ExploreClusters = () => {
     e.preventDefault();
     if(!newGroupName.trim() || !newGroupDesc.trim()) return;
     try {
-      await axios.post('http://localhost:5000/api/groups', {
+      await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/groups`, {
         name: newGroupName, description: newGroupDesc, tags: []
       }, {
         headers: { Authorization: `Bearer ${user?.token}` }

@@ -27,7 +27,7 @@ export const createGroup = async (req: AuthRequest, res: Response) => {
         io.emit('group_created', populatedGroup);
     });
 
-    await createNotification(req.user._id, `Created a new hub: ${name}`);
+    await createNotification(req.user._id.toString(), `Created a new hub: ${name}`);
 
     res.status(201).json(populatedGroup);
   } catch (error: any) {
@@ -97,7 +97,7 @@ export const deleteGroup = async (req: AuthRequest, res: Response) => {
         io.emit('group_deleted', id);
     });
 
-    await createNotification(req.user._id, `Deleted hub: ${group.name}`);
+    await createNotification(req.user._id.toString(), `Deleted hub: ${group.name}`);
     res.json({ message: 'Group deleted successfully' });
   } catch (error: any) {
     res.status(500).json({ message: error.message });
