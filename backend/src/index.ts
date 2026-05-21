@@ -30,7 +30,12 @@ const limiter = rateLimit({
 });
 app.use('/api', limiter);
 
-app.use(cors());
+const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+
+app.use(cors({
+  origin: frontendUrl,
+  credentials: true
+}));
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
@@ -41,7 +46,9 @@ app.use('/api/notifications', notificationRoutes);
 // Socket.io Setup
 export const io = new Server(httpServer, {
   cors: {
-    origin: '*',
+    origin: frontendUrl,
+    methods: ['GET', 'POST'],
+    credentials: true
   },
 });
 
