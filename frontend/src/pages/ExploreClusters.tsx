@@ -144,7 +144,7 @@ const ExploreClusters = () => {
         <div>
           <h4 className="text-xs font-bold text-muted uppercase tracking-wider mb-4 px-2">Trending Topics</h4>
           <div className="flex flex-col gap-2">
-            {(trendingTags.length > 0 ? trendingTags : ['#StudySync', '#Collaboration']).map((tag, idx) => (
+            {(trendingTags.length > 0 ? trendingTags : ['#NoteHive', '#Collaboration']).map((tag, idx) => (
               <button key={idx} className="text-left px-4 py-2 border border-white border-opacity-10 rounded-lg hover:border-primary hover:text-primary transition-all text-sm w-fit text-gray-300 truncate max-w-full">
                 {tag}
               </button>
