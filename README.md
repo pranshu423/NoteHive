@@ -130,4 +130,4 @@ This project is open source and available under the [MIT License](LICENSE).
 
 ---
 
-Built with ❤️ by [Pranshu](https://github.com/pranshu423)
+Built with ❤️
